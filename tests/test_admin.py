@@ -95,3 +95,60 @@ def test_bootstrap_admin_and_stuck_recovery(monkeypatch):
         assert db.query(User).filter_by(email="boss@clinic.kz", role="admin").count() == 1
         assert db.query(User).count() == 1
         assert db.query(Consultation).one().status == "failed"
+
+
+def test_created_doctor_can_login_but_cannot_create_accounts(client, admin, doctor):
+    payload = {"email": "  Doctor.New@Clinic.kz  ", "full_name": "Врач Тестовый", "password": PASSWORD}
+    assert client.post('/api/admin/users', json=payload).status_code == 401
+    assert client.post('/api/admin/users', headers=doctor, json=payload).status_code == 403
+    created = client.post('/api/admin/users', headers=admin, json=payload)
+    assert created.status_code == 201
+    assert created.json()['role'] == 'doctor'
+    assert 'password' not in created.json() and 'hashed_password' not in created.json()
+    login = client.post('/api/auth/login', json={'email': 'doctor.new@clinic.kz', 'password': PASSWORD})
+    assert login.status_code == 200
+    headers = {'Authorization': 'Bearer ' + login.json()['access_token']}
+    assert client.get('/api/auth/me', headers=headers).json()['role'] == 'doctor'
+    assert client.post('/api/admin/users', headers=headers, json=payload).status_code == 403
+
+
+def test_username_creation_login_and_reset(client, admin, monkeypatch):
+    from app.core.config import settings
+    from app.api import auth
+    monkeypatch.setattr(settings, 'two_factor_enabled', False)
+    monkeypatch.setattr(settings, 'email_verification_required', False)
+    payload = {'email': 'Adam_Admin', 'full_name': 'Администратор клиники', 'password': PASSWORD}
+    created = client.post('/api/admin/users', headers=admin, json=payload)
+    assert created.status_code == 201
+    assert created.json()['email'] == 'adam_admin'
+    assert client.post('/api/auth/login', json={'email': 'ADAM_ADMIN', 'password': PASSWORD}).status_code == 200
+    assert client.post('/api/admin/users', headers=admin, json=payload).status_code == 409
+    monkeypatch.setattr(auth, '_send', lambda *args: (_ for _ in ()).throw(AssertionError('Must not email a username')))
+    assert client.post('/api/auth/password-reset/request', json={'email': 'adam_admin'}).status_code == 200
+    monkeypatch.setattr(settings, 'two_factor_enabled', True)
+    assert client.post('/api/auth/login', json={'email': 'adam_admin', 'password': PASSWORD}).status_code == 403
+    payload['email'] = 'other_admin'
+    assert client.post('/api/admin/users', headers=admin, json=payload).status_code == 422
+
+
+def test_invalid_username(client, admin):
+    for value in ['ab', 'user name', 'user@', 'a\nname', "a'b"]:
+        assert client.post('/api/admin/users', headers=admin, json={
+            'email': value, 'full_name': 'Доктор', 'password': PASSWORD,
+        }).status_code == 422
+
+
+def test_admin_can_edit_name_login_password_and_doctor_cannot(client, admin, doctor):
+    from tests.conftest import PASSWORD
+    u=client.get('/api/auth/me',headers=doctor).json()
+    path=f"/api/admin/users/{u['id']}"
+    assert client.patch(path,headers=doctor,json={'role':'admin'}).status_code==403
+    r=client.patch(path,headers=admin,json={'email':'renamed_doctor','full_name':'Новое Имя','password':'New-password123'})
+    assert r.status_code==200 and r.json()['email']=='renamed_doctor'
+    assert client.post('/api/auth/login',json={'email':u['email'],'password':PASSWORD}).status_code==401
+    login=client.post('/api/auth/login',json={'email':'renamed_doctor','password':'New-password123'})
+    assert login.status_code==200
+    headers={'Authorization':'Bearer '+login.json()['access_token']}
+    for endpoint in ['/api/admin/users','/api/admin/system','/api/admin/audit','/api/admin/usage','/api/admin/clinics']:
+        assert client.get(endpoint,headers=headers).status_code==403
+    assert client.patch(path,headers=admin,json={'email':client.get('/api/auth/me',headers=admin).json()['email']}).status_code==409

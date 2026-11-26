@@ -213,3 +213,9 @@ dialog .row { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 
   .actionbar .spacer { display: none; }
   .actionbar .btn { flex-grow: 1; justify-content: center; }
 }
+
+.icd-results { display: grid; gap: .3rem; max-height: 18rem; overflow-y: auto; }
+.icd-result { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; padding: .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.icd-result:hover, .icd-result:focus-visible { background: var(--sky-wash); }
+.icd-result strong { white-space: nowrap; color: var(--sky-deep); }
+.icd-field input[readonly] { background: var(--paper); font-weight: bold; }

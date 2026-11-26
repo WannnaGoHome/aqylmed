@@ -9,9 +9,17 @@ _lock = threading.Lock()
 
 @lru_cache(maxsize=1)
 def get_ai_service():
-    from app.services.gemini_ai_service import GeminiAIService
-
-    return GeminiAIService()
+    if settings.llm_provider == "disabled":
+        from app.core.errors import ConfigurationError
+        raise ConfigurationError("ИИ отключён администратором. Обращения к внешним моделям не выполняются.")
+    if settings.llm_provider == "oylan":
+        from app.services.oylan_ai_service import OylanAIService
+        return OylanAIService()
+    if settings.llm_provider == "gemini":
+        from app.services.gemini_ai_service import GeminiAIService
+        return GeminiAIService()
+    from app.core.errors import ConfigurationError
+    raise ConfigurationError("Неизвестный LLM_PROVIDER: используйте disabled, gemini или oylan")
 
 
 @lru_cache(maxsize=1)

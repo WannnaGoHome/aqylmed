@@ -26,7 +26,7 @@ from app.services.email_service import EmailDeliveryError, send_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-_BAD_CREDENTIALS = "Неверный email или пароль"
+_BAD_CREDENTIALS = "Неверный логин, email или пароль"
 _GENERIC_RESET = "Если адрес зарегистрирован, на него отправлена ссылка для сброса пароля"
 _otp_limiter = login_limiter.__class__()
 _reset_limiter = login_limiter.__class__()
@@ -69,6 +69,8 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 
     login_limiter.reset(key)
     if settings.two_factor_enabled:
+        if "@" not in user.email:
+            raise HTTPException(403, "Для входа с обязательной 2FA требуется аккаунт с email. Обратитесь к администратору.")
         if not (settings.smtp_host and settings.smtp_from_email):
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -136,7 +138,7 @@ def request_password_reset(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Слишком много запросов. Попробуйте позже.")
     _reset_limiter.register_failure(key)
     user = UserRepository(db).get_by_email(payload.email)
-    if user and user.is_active:
+    if user and user.is_active and "@" in user.email:
         token = secrets.token_urlsafe(32)
         user.password_reset_hash = _digest(token)
         user.password_reset_expires_at = utcnow() + timedelta(minutes=30)
@@ -169,7 +171,7 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
     user = db.query(User).filter(User.password_reset_hash == _digest(payload.token)).with_for_update().first()
     if user is None or not user.is_active or user.password_reset_expires_at is None or user.password_reset_expires_at <= utcnow():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ссылка недействительна или срок её действия истёк")
-    if settings.email_notifications_enabled and not (settings.smtp_host and settings.smtp_from_email):
+    if settings.email_notifications_enabled and "@" in user.email and not (settings.smtp_host and settings.smtp_from_email):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Для email-уведомлений настройте SMTP")
     user.hashed_password = hash_password(payload.new_password)
     user.password_reset_hash = None
@@ -178,7 +180,7 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
     user.two_factor_code_hash = None
     user.two_factor_expires_at = None
     db.commit()
-    if settings.email_notifications_enabled:
+    if settings.email_notifications_enabled and "@" in user.email:
         try:
             send_email(recipient=user.email, subject="Пароль AqylMed изменён",
                        body="Пароль вашей учётной записи был изменён.")
@@ -213,7 +215,7 @@ def change_password(
     problem = validate_password_strength(payload.new_password)
     if problem:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, problem)
-    if settings.email_notifications_enabled and not (settings.smtp_host and settings.smtp_from_email):
+    if settings.email_notifications_enabled and "@" in user.email and not (settings.smtp_host and settings.smtp_from_email):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Для email-уведомлений настройте SMTP")
     user.hashed_password = hash_password(payload.new_password)
     user.password_reset_hash = None
@@ -223,7 +225,7 @@ def change_password(
     user.two_factor_expires_at = None
     UserRepository(db).save(user)
     AuditService(db).log("auth.password_changed", user=user, request=request)
-    if settings.email_notifications_enabled:
+    if settings.email_notifications_enabled and "@" in user.email:
         try:
             send_email(recipient=user.email, subject="Пароль AqylMed изменён",
                        body="Пароль вашей учётной записи был изменён.")

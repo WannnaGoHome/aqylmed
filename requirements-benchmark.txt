@@ -1,0 +1,2 @@
+# Run after installing requirements.txt; local ASR additionally needs requirements-whisper.txt.
+psutil>=7.0,<8

@@ -1,0 +1,16 @@
+[Unit]
+Description=AqylMed HTTPS ngrok tunnel
+After=network-online.target aqylmed-web.service
+Wants=aqylmed-web.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/nurym/aqylmed2
+ExecStart=/home/nurym/aqylmed2/storage/bin/ngrok http http://127.0.0.1:8001 --config /home/nurym/aqylmed2/storage/tunnel/ngrok.yml --inspect=false --log=stdout --log-format=json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

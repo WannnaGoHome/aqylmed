@@ -8,7 +8,7 @@ os.environ.update(
     SECRET_KEY="test-secret-key-for-tests-0123456789abcdef",
     UPLOAD_DIR=f"{_TMP}/audio",
     ENVIRONMENT="development",
-    GEMINI_API_KEY="", GROQ_API_KEY="", OPENAI_API_KEY="", HF_TOKEN="",
+    LLM_PROVIDER="gemini", OYLAN_API_KEY="", GEMINI_API_KEY="", GROQ_API_KEY="", OPENAI_API_KEY="", HF_TOKEN="",
     MONTHLY_API_BUDGET_USD="0", AUDIO_RETENTION_DAYS="30",
     DELETE_AUDIO_AFTER_PROCESSING="false", LOGIN_MAX_ATTEMPTS="3",
 )
@@ -23,7 +23,7 @@ from app.core.database import Base, SessionLocal, engine  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
-from app.schemas.consultation_ai_output import ConsultationAIOutput  # noqa: E402
+from app.schemas.consultation_ai_output import ConsultationAIOutput, AudioConsultationAIOutput  # noqa: E402
 from app.schemas.dialogue_processing import DialogueProcessingResult  # noqa: E402
 from app.schemas.diarization_segment import DiarizationSegment  # noqa: E402
 from app.schemas.medical_document import MedicalDocumentDraft  # noqa: E402
@@ -54,6 +54,10 @@ class FakeAI:
             speaker_roles={"SPEAKER_00": "doctor", "SPEAKER_01": "patient"},
             uncertain_segments=["неразборчиво на 00:12"], processing_notes=["исправлено: лод -> температура"],
         ), LLMUsage("gemini-3.8-flash", 2000, 400)
+
+    def generate_audio_output(self, segments, *, document_type="initial"):
+        output, usage = self.generate_consultation_output("\n".join(s.text for s in segments), document_type=document_type)
+        return AudioConsultationAIOutput(**output.model_dump(), roles=["doctor" if i == 0 else "patient" for i in range(len(segments))]), usage
 
     def generate_consultation_output(self, dialogue_text, *, document_type="initial"):
         self.last_document_type = document_type

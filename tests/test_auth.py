@@ -120,3 +120,9 @@ def test_admin_created_user_must_verify_email_when_enabled(client, admin, monkey
     assert client.post("/api/auth/login", json={
         "email": "new@clinic.kz", "password": "An0ther-long-pass",
     }).status_code == 200
+
+
+def test_doctor_cannot_view_financial_data(client, doctor):
+    assert client.get('/api/admin/usage', headers=doctor).status_code == 403
+    assert client.get('/api/admin/usage?month=2026-11', headers=doctor).status_code == 403
+    assert client.get('/api/admin/system', headers=doctor).status_code == 403

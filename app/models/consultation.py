@@ -27,7 +27,7 @@ class Consultation(Base):
     doctor_name: Mapped[str] = mapped_column(String(255))
     consultation_date: Mapped[str] = mapped_column(String(50))
 
-    # Исходный текст диалога, как он пришёл на вход (для аудио — диалог с ролями после обработки).
+    # Исходный текст диалога, как он пришёл на вход (для нового аудио — исходный текст ASR).
     raw_dialogue_text: Mapped[str] = mapped_column(Text, default="")
     # Рабочая версия диалога: её врач может править, из неё генерируется заключение.
     dialogue_text: Mapped[str | None] = mapped_column(Text, nullable=True)

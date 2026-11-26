@@ -23,6 +23,9 @@ def stt_cost(model: str, seconds: float) -> float:
 
 
 def llm_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    if model == settings.oylan_model and model not in settings.llm_prices_per_million:
+        logger.warning("Тариф Oylan в USD не задан; записываются токены без денежной оценки")
+        return 0.0
     in_price, out_price = settings.llm_prices_per_million.get(model, FALLBACK_LLM_PRICE)
     return (input_tokens * in_price + output_tokens * out_price) / 1_000_000
 
@@ -41,7 +44,7 @@ class UsageService:
         self.repo = UsageRepository(db)
 
     def record_stt(self, consultation_id: int | None, provider: str, model: str, seconds: float) -> float:
-        cost = stt_cost(model, seconds)
+        cost = 0.0 if provider == "faster-whisper" else stt_cost(model, seconds)
         self.repo.add(
             consultation_id=consultation_id, kind=UsageKind.STT, provider=provider,
             model=model, audio_seconds=seconds, cost_usd=cost,
@@ -60,6 +63,8 @@ class UsageService:
         limit = settings.monthly_api_budget_usd
         if limit <= 0:
             return
+        if settings.llm_provider == "oylan" and settings.oylan_model not in settings.llm_prices_per_million:
+            raise BudgetExceededError("Для контроля бюджета Oylan задайте тариф в USD в LLM_PRICES_PER_MILLION.")
         start, end = month_bounds()
         if self.repo.total_cost(start, end) >= limit:
             raise BudgetExceededError(

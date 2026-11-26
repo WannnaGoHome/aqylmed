@@ -1,0 +1,14 @@
+{
+  "repeat": 3,
+  "diarization": false,
+  "cases": [
+    {"id": "ru-01", "language": "ru", "audio": "../examples_audio/ru-01.wav", "reference": "../examples_audio/ru-01.txt", "terms": ["аллергии нет"]},
+    {"id": "kk-01", "language": "kk", "audio": "../examples_audio/kk-01.wav", "reference": "../examples_audio/kk-01.txt", "terms": []}
+  ],
+  "profiles": [
+    {"name": "baseline", "pipeline": "baseline", "stt": "groq:whisper-large-v3"},
+    {"name": "one-llm-same-asr", "pipeline": "optimized", "stt": "groq:whisper-large-v3"},
+    {"name": "turbo-no-vad", "pipeline": "optimized", "stt": "faster-whisper:large-v3-turbo", "settings": {"faster_whisper_vad": false}},
+    {"name": "turbo-vad", "pipeline": "optimized", "stt": "faster-whisper:large-v3-turbo", "settings": {"faster_whisper_vad": true}}
+  ]
+}

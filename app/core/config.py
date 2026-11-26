@@ -1,6 +1,7 @@
 import secrets
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -36,6 +37,8 @@ class Settings(BaseSettings):
 
     environment: str = "development"  # development | production
     database_url: str
+    clinic_manager_socket: str = ""
+    clinic_owner_ids: list[int] = []
 
     # --- Авторизация ---
     secret_key: str | None = None
@@ -57,6 +60,7 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from_email: str | None = None
     smtp_starttls: bool = True
+    smtp_ssl: bool = False  # direct TLS (typically port 465)
     password_reset_url: str = "http://127.0.0.1:8000/#/reset"
 
     # --- Хранение аудио ---
@@ -66,13 +70,26 @@ class Settings(BaseSettings):
     delete_audio_after_processing: bool = False
 
     # --- Распознавание речи ---
-    stt_provider: str = "groq"  # groq | openai
+    stt_provider: str = "groq"  # groq | openai | faster-whisper
     groq_api_key: str | None = None
     groq_stt_model: str = "whisper-large-v3"
     groq_stt_language: str = ""  # пустая строка = автоопределение языка
     openai_api_key: str | None = None
     openai_stt_model: str = "gpt-4o-mini-transcribe"
     openai_stt_language: str = ""
+
+    # Локальный ASR: безопасный CPU-профиль; CUDA включается явно после замеров.
+    faster_whisper_model: str = "large-v3-turbo"
+    faster_whisper_device: str = "cpu"
+    faster_whisper_compute_type: str = "int8"
+    faster_whisper_batch_size: int = Field(default=1, ge=1, le=64)
+    faster_whisper_cpu_threads: int = Field(default=4, ge=1)
+    faster_whisper_beam_size: int = Field(default=5, ge=1, le=10)
+    faster_whisper_language: str = ""
+    faster_whisper_vad: bool = True
+    faster_whisper_vad_threshold: float = Field(default=0.35, gt=0, lt=1)
+    faster_whisper_min_silence_ms: int = Field(default=2000, ge=500)
+    faster_whisper_speech_pad_ms: int = Field(default=400, ge=100)
 
     # --- Диаризация ---
     diarization_enabled: bool = True
@@ -81,9 +98,15 @@ class Settings(BaseSettings):
     num_speakers: int = 2
 
     # --- Языковая модель ---
+    llm_provider: str = "gemini"  # disabled | gemini | oylan
+    oylan_api_key: str | None = None
+    oylan_model: str = "Oylan"
+    oylan_timeout_seconds: float = Field(default=180, gt=0)
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
     llm_max_attempts: int = 3
+    llm_max_input_chars: int = Field(default=100000, ge=1000)
+    llm_max_output_tokens: int = Field(default=8192, ge=512)
 
     # --- Расходы ---
     monthly_api_budget_usd: float = 0.0  # 0 = без лимита
@@ -91,6 +114,18 @@ class Settings(BaseSettings):
     llm_prices_per_million: dict[str, tuple[float, float]] = DEFAULT_LLM_PRICES_PER_MILLION
 
     max_concurrent_processing: int = 2
+
+    @property
+    def llm_model(self) -> str:
+        if self.llm_provider == "disabled":
+            return "ИИ отключён"
+        return self.oylan_model if self.llm_provider == "oylan" else self.gemini_model
+
+    @property
+    def llm_key_configured(self) -> bool:
+        if self.llm_provider == "disabled":
+            return False
+        return bool(self.oylan_api_key if self.llm_provider == "oylan" else self.gemini_api_key)
 
     @property
     def jwt_secret(self) -> str:

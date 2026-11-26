@@ -49,15 +49,15 @@ def test_text_only_model_is_transcribed_per_diarized_turn(audio_file):
     class Diar:
         def diarize(self, path):
             return [DiarizationSegment(start=0, end=2, speaker="S0"),
-                    DiarizationSegment(start=2, end=2.1, speaker="S1"),  # слишком короткая — пропускаем
+                    DiarizationSegment(start=2, end=2.1, speaker="S1"),  # короткое «да/нет» тоже сохраняем
                     DiarizationSegment(start=3, end=5, speaker="S1")]
     provider = TextOnlyProvider()
     status, _, _, cid = run(audio_file, stt_service=AudioTranscriptionService(provider), diarization_service=Diar())
-    assert status == "draft_created" and provider.chunks == 2
+    assert status == "draft_created" and provider.chunks == 3
     with SessionLocal() as db:
         stt = db.query(UsageRecord).filter_by(consultation_id=cid, kind="stt").one()
-        assert stt.model == "gpt-4o-transcribe" and stt.audio_seconds == 4.0
-        assert stt.cost_usd == pytest.approx(4 / 60 * 0.006)
+        assert stt.model == "gpt-4o-transcribe" and stt.audio_seconds == 6.0
+        assert stt.cost_usd == pytest.approx(6 / 60 * 0.006)
 
 
 def test_text_only_model_without_diarization_uses_whole_text(audio_file):

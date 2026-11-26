@@ -151,7 +151,10 @@ def build_stt_provider(provider: str | None = None, model: str | None = None) ->
         return GroqWhisperProvider(model=model)
     if provider == "openai":
         return OpenAITranscribeProvider(model=model)
-    raise ConfigurationError(f"Неизвестный STT_PROVIDER: {provider} (допустимо: groq, openai)")
+    if provider == "faster-whisper":
+        from app.services.faster_whisper_provider import FasterWhisperProvider
+        return FasterWhisperProvider(model=model)
+    raise ConfigurationError(f"Неизвестный STT_PROVIDER: {provider} (допустимо: groq, openai, faster-whisper)")
 
 
 class AudioTranscriptionService:
@@ -179,7 +182,7 @@ class AudioTranscriptionService:
         self,
         audio_path: str,
         turns: list[DiarizationSegment],
-        min_turn_seconds: float = 0.4,
+        min_turn_seconds: float = 0.0,
     ) -> PerTurnResult:
         """Для моделей без временных меток: режем запись по репликам диаризации и распознаём каждую."""
         segments: list[SpeakerTranscriptSegment] = []
@@ -187,7 +190,7 @@ class AudioTranscriptionService:
         billed = 0.0
         with tempfile.TemporaryDirectory() as tmp:
             for index, turn in enumerate(turns):
-                if turn.end - turn.start < min_turn_seconds:
+                if turn.end <= turn.start or turn.end - turn.start < min_turn_seconds:
                     continue
                 chunk = slice_audio(audio_path, turn.start, turn.end, Path(tmp) / f"turn_{index}.flac")
                 result = self.provider.transcribe(chunk)

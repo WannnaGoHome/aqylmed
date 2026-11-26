@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import admin, auth, catalog, consultations
+from app.api import admin, auth, catalog, consultations, clinics
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
@@ -30,6 +30,8 @@ _CSP = (
 def bootstrap() -> None:
     """Однократные действия при старте: первый администратор, зависшие задачи."""
     with SessionLocal() as db:
+        from app.services.specialty_seed import seed_specialties
+        seed_specialties(db)
         users = UserRepository(db)
         if users.count() == 0 and settings.bootstrap_admin_email and settings.bootstrap_admin_password:
             users.create(
@@ -110,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(consultations.router)
     app.include_router(admin.router)
+    app.include_router(clinics.router)
     app.include_router(catalog.router)
 
     if settings.static_dir.exists():

@@ -1,7 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_admin
@@ -68,11 +68,18 @@ def search_icd10(
     limit: int = Query(default=20, ge=1, le=50),
     _user: User = Depends(get_current_user), db: Session = Depends(get_db),
 ):
-    name_column = {"ru": Icd10Code.name_ru, "kk": Icd10Code.name_kk, "en": Icd10Code.name_en}[locale]
+    query = q.strip()
+    if len(query) < 2:
+        return []
+    # Match literal fragments; SQL wildcards supplied by users are not search operators.
+    pattern = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    columns = [Icd10Code.code, Icd10Code.name_ru, Icd10Code.name_kk, Icd10Code.name_en]
+    if db.get_bind().dialect.name == "sqlite":
+        conditions = [func.unicode_lower(column).like(pattern.casefold(), escape="\\") for column in columns]
+    else:
+        conditions = [column.ilike(pattern, escape="\\") for column in columns]
     matches = db.query(Icd10Code).filter(
-        Icd10Code.is_active.is_(True),
-        or_(Icd10Code.code.ilike(f"%{q}%"), name_column.ilike(f"%{q}%"),
-            Icd10Code.name_ru.ilike(f"%{q}%")),
+        Icd10Code.is_active.is_(True), or_(*conditions),
     ).order_by(Icd10Code.code).limit(limit).all()
     return [{"code": item.code, "name": getattr(item, f"name_{locale}") or item.name_ru} for item in matches]
 

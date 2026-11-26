@@ -1,0 +1,16 @@
+[Unit]
+Description=AqylMed local web application
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/nurym/aqylmed2
+Environment=ENVIRONMENT=production
+ExecStart=/home/nurym/aqylmed2/.venv/bin/python -m app.cli serve --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

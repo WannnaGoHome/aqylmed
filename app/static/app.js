@@ -10,7 +10,7 @@ const initialLocale = localStorage.getItem('aqyl_locale') || cachedUser?.locale 
 const TRANSLATIONS = {
   kk: {
     'Приёмы': 'Қабылдаулар', 'Новый приём': 'Жаңа қабылдау', 'Администрирование': 'Әкімшілік',
-    'Выйти': 'Шығу', 'Войти': 'Кіру', 'Email': 'Электрондық пошта', 'Пароль': 'Құпиясөз',
+    'Выйти': 'Шығу', 'Войти': 'Кіру', 'Логин или email': 'Логин немесе email', 'Email': 'Электрондық пошта', 'Пароль': 'Құпиясөз',
     'Помощник врача: превращает запись приёма в черновик заключения.': 'Дәрігер көмекшісі: қабылдау жазбасын қорытынды жобасына айналдырады.',
     'Аудиозапись': 'Аудиожазба', 'Готовый текст': 'Дайын мәтін', 'Пациент': 'Пациент',
     'Дата приёма': 'Қабылдау күні', 'Запись с микрофона': 'Микрофоннан жазу',
@@ -90,7 +90,7 @@ const TRANSLATIONS = {
   },
   en: {
     'Приёмы': 'Consultations', 'Новый приём': 'New consultation', 'Администрирование': 'Administration',
-    'Выйти': 'Log out', 'Войти': 'Sign in', 'Email': 'Email', 'Пароль': 'Password',
+    'Выйти': 'Log out', 'Войти': 'Sign in', 'Логин или email': 'Username or email', 'Email': 'Email', 'Пароль': 'Password',
     'Помощник врача: превращает запись приёма в черновик заключения.': 'Clinical assistant that turns a visit recording into a draft medical note.',
     'Аудиозапись': 'Audio recording', 'Готовый текст': 'Existing transcript', 'Пациент': 'Patient',
     'Дата приёма': 'Visit date', 'Запись с микрофона': 'Microphone recording',
@@ -353,6 +353,8 @@ Object.assign(TRANSLATIONS.en, {
 });
 Object.assign(TRANSLATIONS.kk, {"Уйти без сохранения?": "Өзгерістерді сақтамай шығасыз ба?", "Назад": "Артқа", "Далее": "Келесі", "Сбросить фильтры": "Сүзгілерді тазарту", "Страницы приёмов": "Қабылдау беттері", "Повторить": "Қайталау", "Скачать запись": "Жазбаны жүктеу", "Сохранение…": "Сақталуда…", "Сначала сохраните правки": "Алдымен өзгерістерді сақтаңыз"});
 Object.assign(TRANSLATIONS.en, {"Уйти без сохранения?": "Leave without saving changes?", "Назад": "Previous", "Далее": "Next", "Сбросить фильтры": "Reset filters", "Страницы приёмов": "Consultation pages", "Повторить": "Retry", "Скачать запись": "Download recording", "Сохранение…": "Saving…", "Сначала сохраните правки": "Save your changes first"});
+Object.assign(TRANSLATIONS.kk, {"Поиск болезни по МКБ-10": "АХЖ-10 бойынша ауруды іздеу", "Введите название болезни или код МКБ-10": "Ауру атауын немесе АХЖ-10 кодын енгізіңіз", "Результаты поиска МКБ-10": "АХЖ-10 іздеу нәтижелері", "Введите минимум 2 символа.": "Кемінде 2 таңба енгізіңіз.", "Поиск…": "Іздеу…", "Выберите болезнь, чтобы подставить код.": "Кодты қою үшін ауруды таңдаңыз.", "Ничего не найдено. Проверьте название или загрузите справочник МКБ-10 в администрировании.": "Ештеңе табылмады. Атауын тексеріңіз немесе әкімші бөлімінде АХЖ-10 анықтамалығын жүктеңіз."});
+Object.assign(TRANSLATIONS.en, {"Поиск болезни по МКБ-10": "Search diseases in ICD-10", "Введите название болезни или код МКБ-10": "Enter disease name or ICD-10 code", "Результаты поиска МКБ-10": "ICD-10 search results", "Введите минимум 2 символа.": "Enter at least 2 characters.", "Поиск…": "Searching…", "Выберите болезнь, чтобы подставить код.": "Select a disease to insert its code.", "Ничего не найдено. Проверьте название или загрузите справочник МКБ-10 в администрировании.": "No matches. Check the name or import the ICD-10 catalog in administration."});
 function tr(text) {
   const dict = TRANSLATIONS[state.locale || initialLocale];
   return dict?.[text] || (dict?.[text.trim()] ? text.replace(text.trim(), dict[text.trim()]) : text);
@@ -525,7 +527,7 @@ function mount(node) { $app.replaceChildren(node); window.scrollTo(0, 0); }
 /* ============ вход ============ */
 function loginPage() {
   const err = h('div', { class: 'error-text', role: 'alert' });
-  const email = h('input', { type: 'email', required: true, autocomplete: 'username' });
+  const email = h('input', { type: 'text', required: true, autocomplete: 'username' });
   const password = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const code = h('input', { type: 'text', inputmode: 'numeric', pattern: '\\d{6}', autocomplete: 'one-time-code' });
   const codeField = h('label', { class: 'field', hidden: true }, h('span', null, 'Код из письма'), code);
@@ -562,7 +564,7 @@ function loginPage() {
     h('h1', null, 'AqylMed AI'),
     languagePicker(),
     h('p', { class: 'muted' }, 'Помощник врача: превращает запись приёма в черновик заключения.'),
-    h('label', { class: 'field' }, h('span', null, 'Email'), email),
+    h('label', { class: 'field' }, h('span', null, 'Логин или email'), email),
     h('label', { class: 'field' }, h('span', null, 'Пароль'), password),
     codeField, h('a', { href: '#/reset' }, 'Забыли пароль?'),
     err, btn);
@@ -896,6 +898,8 @@ function renderDetail(c, templateFields = {}) {
   let dialogueDraft = c.dialogue_text || "";
   let tab = 'dialogue';
   let audioUrl = null;
+  let uploadedPanel = null;
+  const detailDisposers = [];
 
   const markDirty = () => { ++editVersion; dirty = true; saveBtn.disabled = !!saving; saveBtn.textContent = tr(saving ? 'Сохранение…' : 'Сохранить правки'); };
   const area = (value, onInput) => {
@@ -915,23 +919,48 @@ function renderDetail(c, templateFields = {}) {
       : h('div', { class: 'body' }, rawText(doc[key] || 'не указано'));
     const codeControl = key === 'diagnosis' ? (() => {
       if (!editable) return h('div', { class: 'body' }, doc.diagnosis_code || '');
-      const listId = 'icd10-options-' + c.id;
-      const code = h('input', { type: 'search', list: listId, placeholder: 'Поиск по коду или названию МКБ-10',
-        value: doc.diagnosis_code || '', oninput: searchCodes });
+      const code = h('input', { type: 'text', readonly: true,
+        'aria-label': 'Код МКБ-10', value: doc.diagnosis_code || '' });
       fields.diagnosis_code = code;
-      const options = h('datalist', { id: listId });
-      async function searchCodes() {
-        if (code.value.trim().length < 2) { options.replaceChildren(); return; }
+      const results = h('div', { class: 'icd-results', 'aria-label': 'Результаты поиска МКБ-10' });
+      const message = h('div', { class: 'help', role: 'status', 'aria-live': 'polite' });
+      let requestId = 0, timer;
+      detailDisposers.push(() => { ++requestId; clearTimeout(timer); });
+      const search = h('input', { type: 'search', autocomplete: 'off',
+        placeholder: 'Введите название болезни или код МКБ-10', oninput: () => {
+          const id = ++requestId;
+          clearTimeout(timer);
+          results.replaceChildren();
+          if (code.value) { code.value = ''; markDirty(); }
+          const query = search.value.trim();
+          message.textContent = tr(query.length < 2 ? 'Введите минимум 2 символа.' : 'Поиск…');
+          if (query.length >= 2) timer = setTimeout(() => searchCodes(query, id), 250);
+        } });
+      async function searchCodes(query, id) {
         try {
-          const results = await api('/catalog/icd10?q=' + encodeURIComponent(code.value.trim()) +
+          const items = await api('/catalog/icd10?q=' + encodeURIComponent(query) +
             '&locale=' + encodeURIComponent(c.output_locale || state.locale || 'ru'));
-          options.replaceChildren(...results.map((r) => h('option', { value: r.code, label: r.name })));
-        } catch (ex) { toast(ex.message, true); }
+          if (id !== requestId) return;
+          message.textContent = tr(items.length ? 'Выберите болезнь, чтобы подставить код.' :
+            'Ничего не найдено. Проверьте название или загрузите справочник МКБ-10 в администрировании.');
+          results.replaceChildren(...items.map((item) => h('button', {
+            type: 'button', class: 'icd-result', onclick: () => {
+              ++requestId;
+              clearTimeout(timer);
+              code.value = item.code;
+              search.value = item.name;
+              results.replaceChildren();
+              message.textContent = item.name + ' — ' + item.code;
+              markDirty();
+            } }, h('span', null, rawText(item.name)), h('strong', null, rawText(item.code)))));
+        } catch (ex) {
+          if (id === requestId) message.textContent = ex.message;
+        }
       }
-      code.addEventListener('input', markDirty);
-      return h('label', { class: 'field icd-field' },
-        h('span', null, templateFields.diagnosis_code || 'Код МКБ-10'), code, options,
-        h('div', { class: 'help' }, 'Введите код или название, выберите код из справочника.'));
+      return h('div', { class: 'field icd-field' },
+        h('label', null, h('span', null, 'Поиск болезни по МКБ-10'), search),
+        message, results,
+        h('label', null, h('span', null, templateFields.diagnosis_code || 'Код МКБ-10'), code));
     })() : null;
     return h('div', { class: 'section' + (flagged.has(key) ? ' flag' : '') },
       h('h3', null, title), body, codeControl);
@@ -954,6 +983,12 @@ function renderDetail(c, templateFields = {}) {
         h('div', { class: 'sheet-meta' }, h('b', null, rawText(c.patient_name)), ' — ' + tr('приём') + ' ', rawText(c.consultation_date))),
         h('div', { class: 'sheet-meta' }, 'Врач: ', h('b', null, rawText(c.doctor_name)), h('br'),
         c.status === 'confirmed' ? `${tr('Подтверждено:')} ${c.confirmed_by || ''}, ${fmtDate(c.confirmed_at)}` : 'Черновик, не подтверждён')),
+    h('div', { class: 'no-print' }, h('button', { class: 'btn primary', onclick: () => {
+      tab = 'template'; drawTabs(); drawPanel();
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      panel.querySelector('input[type=file]')?.focus();
+    } }, 'Загрузить шаблон заключения'),
+      h('p', { class: 'muted small' }, 'Загрузите Word-шаблон (.docx), и ИИ заполнит его по записи приёма.')),
     sheetSections, memoBlock,
     h('p', { class: 'disclaimer' }, 'Подготовлено с помощью AqylMed AI. Документ должен быть проверен врачом.'));
 
@@ -1057,13 +1092,49 @@ function renderDetail(c, templateFields = {}) {
   function drawTabs() {
     const mk = (key, label, count) => h('button', { role: 'tab', 'aria-selected': tab === key, onclick: () => { tab = key; drawTabs(); drawPanel(); } },
       label, count ? h('span', { class: 'tab-count' }, count) : null);
-    tabs.replaceChildren(mk('dialogue', 'Диалог'), mk('audio', 'Запись'), mk('check', 'Проверка', warningCount || null));
+    tabs.replaceChildren(mk('dialogue', 'Диалог'), mk('audio', 'Запись'), mk('check', 'Проверка', warningCount || null), mk('template', 'Мой шаблон'));
   }
 
   function drawPanel() {
     if (tab === 'dialogue') panel.replaceChildren(dialogueTab());
     else if (tab === 'audio') panel.replaceChildren(audioTab());
+    else if (tab === 'template') panel.replaceChildren(uploadedTemplateTab());
     else panel.replaceChildren(checkTab());
+  }
+
+  function uploadedTemplateTab() {
+    if (uploadedPanel) return uploadedPanel;
+    const input = h('input', { type: 'file', accept: '.docx', 'aria-label': 'Шаблон Word' });
+    const notice = h('p', { role: 'status', 'aria-live': 'polite' });
+    const result = h('a', { class: 'btn', hidden: true }, 'Скачать заполненный шаблон');
+    let resultUrl = null;
+    detailDisposers.push(() => { if (resultUrl) URL.revokeObjectURL(resultUrl); });
+    const fill = h('button', { class: 'btn primary', disabled: !c.dialogue_text, onclick: async () => {
+      const file = input.files?.[0];
+      if (!file || !file.name.toLowerCase().endsWith('.docx')) { notice.textContent = 'Выберите файл .docx'; return; }
+      if (file.size > 5 * 1024 * 1024) { notice.textContent = 'Шаблон должен быть не больше 5 МБ'; return; }
+      fill.disabled = true; input.disabled = true;
+      notice.textContent = 'ИИ заполняет шаблон по частям. Большой бланк может занять несколько минут. При сбое повторите с тем же файлом: готовые части временно сохраняются на сервере. Не закрывайте страницу.';
+      result.hidden = true;
+      try {
+        if (dialogueDraft !== (c.dialogue_text || '')) {
+          const updated = await api(`/consultations/${c.id}/dialogue`, { method: 'PUT', body: { dialogue_text: dialogueDraft } });
+          c.dialogue_text = updated.dialogue_text;
+        }
+        const form = new FormData(); form.append('file', file);
+        const response = await api(`/consultations/${c.id}/fill-template`, { method: 'POST', form, raw: true });
+        if (resultUrl) URL.revokeObjectURL(resultUrl);
+        resultUrl = URL.createObjectURL(await response.blob());
+        result.href = resultUrl; result.download = `filled_template_${c.id}.docx`; result.hidden = false;
+        notice.textContent = 'Готово. Скачайте файл и проверьте поля. Исходное заключение не изменено.';
+      } catch (ex) { notice.textContent = ex.message; }
+      finally { fill.disabled = false; input.disabled = false; }
+    } }, 'Заполнить по записи');
+    return uploadedPanel = h('div', { class: 'stack' }, h('h3', null, 'Заполнить свой Word-шаблон'),
+      h('p', null, 'Загрузите пустой Word-бланк с заголовками или таблицами — ИИ сам определит, куда вписать данные. Метки {{Жалобы}} необязательны. Формат .docx, до 5 МБ. Используйте бланк без данных другого пациента.'),
+      h('button', { class: 'btn', onclick: () => download(`/consultations/${c.id}/template-example`, 'template_example.docx').catch(e => toast(e.message, true)) }, 'Скачать образец шаблона'),
+      input, h('p', { class: 'help' }, 'ИИ получает структуру шаблона и сохранённый диалог. Проверьте расположение заполненных данных. Заполнение расходует токены. Если сведений нет, будет «Не указано». Результат скачивается отдельно и не хранится в карточке.'),
+      fill, notice, result);
   }
 
   function dialogueTab() {
@@ -1138,7 +1209,7 @@ function renderDetail(c, templateFields = {}) {
   const saveShortcut = (event) => { if (editable && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (dirty) save(); } };
   window.addEventListener('keydown', saveShortcut);
   hasUnsavedChanges = () => dirty || !!saving;
-  cleanup = () => { if (audioUrl) URL.revokeObjectURL(audioUrl); window.onbeforeunload = null; window.removeEventListener('keydown', saveShortcut); };
+  cleanup = () => { detailDisposers.forEach(dispose => dispose()); if (audioUrl) URL.revokeObjectURL(audioUrl); window.onbeforeunload = null; window.removeEventListener('keydown', saveShortcut); };
   window.onbeforeunload = () => (dirty ? 'Есть несохранённые правки' : undefined);
 
   mount(shell('',
@@ -1151,19 +1222,99 @@ function renderDetail(c, templateFields = {}) {
 
 /* ============ администрирование ============ */
 async function adminPage() {
-  let tab = 'usage';
+  let tab = 'usage', userClinic = '__local__';
+  let clinicPoll = null, drawVersion = 0, disposed = false;
+  cleanup = () => { disposed = true; clearInterval(clinicPoll); drawVersion++; };
+  const capabilities = await api('/admin/clinics/capabilities').catch(() => ({ enabled: false }));
+  if (disposed) return;
   const body = h('div');
   const tabs = h('div', { class: 'segmented' });
   const draw = () => {
+    clearInterval(clinicPoll);
+    const version = ++drawVersion;
     tabs.replaceChildren(...[['usage', 'Расходы'], ['users', 'Пользователи'], ['catalog', 'Справочники'],
-      ['audit', 'Журнал'], ['system', 'Система']]
+      ['audit', 'Журнал'], ['system', 'Система'], ...(capabilities.enabled ? [['clinics', 'Клиники']] : [])]
       .map(([k, l]) => h('button', { 'aria-pressed': tab === k, onclick: () => { tab = k; draw(); } }, l)));
     body.replaceChildren(h('div', { class: 'muted' }, 'Загрузка…'));
-    ({ usage: usageTab, users: usersTab, catalog: catalogTab, audit: auditTab, system: systemTab })[tab]().then((n) => body.replaceChildren(n))
+    ({ usage: usageTab, users: usersTab, catalog: catalogTab, audit: auditTab, system: systemTab, clinics: clinicsTab })[tab]().then((n) => { if (version === drawVersion) body.replaceChildren(n); })
       .catch((ex) => body.replaceChildren(h('div', { class: 'alert bad' }, ex.message)));
   };
   mount(shell('admin', h('div', { class: 'page-head' }, h('h1', null, 'Администрирование')), tabs, body));
   draw();
+
+  async function clinicsTab() {
+    const notice = h('div', { role: 'status', class: 'help' });
+    const list = h('div', { class: 'stack' });
+    const field = (label, input) => h('label', { class: 'field' }, h('span', null, label), input);
+    const fields = {
+      name: h('input', { required: true, maxlength: 200, autocomplete: 'organization' }),
+      slug: h('input', { required: true, pattern: '[a-z][a-z0-9-]{1,39}', placeholder: 'clinic-almaty', maxlength: 40 }),
+      admin_email: h('input', { type: 'text', required: true, autocomplete: 'off' }),
+      password: h('input', { type: 'password', required: true, minlength: 10, autocomplete: 'new-password' }),
+      confirm: h('input', { type: 'password', required: true, minlength: 10, autocomplete: 'new-password' }),
+      port: h('input', { type: 'number', min: 8101, max: 8199, placeholder: 'Выбрать автоматически' }),
+      domain: h('input', { placeholder: 'clinic.example.kz', maxlength: 200 }),
+    };
+    const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Создать клинику и запустить');
+    let sending = false;
+    const labels = { queued: 'В очереди', starting: 'Создаётся', ready: 'Работает', error: 'Ошибка запуска',
+      configured: 'Не запущена', domain_error: 'Нужна настройка DNS', unavailable: 'Не отвечает' };
+    const load = async () => {
+      const result = await api('/admin/clinics');
+      if (disposed || tab !== 'clinics') return;
+      submit.disabled = sending || result.busy;
+      list.replaceChildren(...(result.clinics.length ? result.clinics.map(c => {
+        const start = h('button', { class: 'btn', type: 'button', disabled: result.busy, onclick: async () => {
+          start.disabled = true; notice.textContent = '';
+          try { await api(`/admin/clinics/${encodeURIComponent(c.slug)}/start`, { method: 'POST', body: {} }); await load(); }
+          catch (ex) { notice.textContent = ex.message; start.disabled = false; }
+        } }, c.status === 'ready' ? 'Перезапустить' : 'Повторить запуск');
+        const clinicName = h('input', { value: c.name, required: true, maxlength: 200, 'aria-label': 'Новое название клиники' });
+        const rename = h('button', { class: 'btn', type: 'button', onclick: async () => {
+          rename.disabled = true;
+          try { await api(`/admin/clinics/${encodeURIComponent(c.slug)}`, {method: 'PATCH', body: {name: clinicName.value.trim()}}); await load(); }
+          catch (ex) { notice.textContent = ex.message; rename.disabled = false; }
+        } }, 'Сохранить название');
+        return h('section', { class: 'card stack' }, h('h3', null, rawText(c.name)),
+          h('p', null, rawText(`${c.slug} · ${labels[c.status] || c.status}`)),
+          h('p', { class: 'help' }, rawText(c.message || '')),
+          h('p', null, rawText(`Администратор: ${c.admin_email}. Порт: ${c.port}.`)),
+          c.domain && c.status === 'ready' ? h('a', { href: `https://${c.domain}/#/login`, target: '_blank', rel: 'noopener noreferrer', class: 'btn' }, 'Открыть клинику') :
+            h('p', { class: 'help' }, rawText(c.domain ? `Домен: ${c.domain}` : 'Публичный домен не задан; приложение доступно локально на сервере.')),
+          h('p', { class: 'help' }, 'Отдельная БД и аудиохранилище. Настройки ИИ отдельные для каждой клиники.'),
+          h('details', null, h('summary', null, 'Изменить название'), clinicName, rename), start);
+      }) : [h('p', { class: 'muted' }, 'Дополнительные клиники ещё не созданы.') ]));
+    };
+    const form = h('form', { class: 'card stack', onsubmit: async e => {
+      e.preventDefault(); if (sending || submit.disabled) return;
+      notice.textContent = '';
+      if (fields.password.value !== fields.confirm.value) { notice.textContent = 'Пароли не совпадают'; return; }
+      sending = true; submit.disabled = true;
+      try {
+        await api('/admin/clinics', { method: 'POST', body: {
+          name: fields.name.value.trim(), slug: fields.slug.value.trim(), admin_email: fields.admin_email.value.trim(),
+          password: fields.password.value, port: fields.port.value ? Number(fields.port.value) : null,
+          domain: fields.domain.value.trim(),
+        } });
+        fields.password.value = ''; fields.confirm.value = '';
+        notice.textContent = 'Клиника создаётся. Статус обновится автоматически; страницу можно закрыть.';
+      } catch (ex) { notice.textContent = ex.message; }
+      finally { sending = false; submit.disabled = false; await load().catch(ex => { notice.textContent = ex.message; }); }
+    } }, h('h2', null, 'Новая клиника'),
+      h('p', { class: 'help' }, 'Будут созданы отдельная база данных, таблицы, аудиохранилище и первый администратор. Данные других клиник не копируются.'),
+      field('Название клиники', fields.name), field('Код клиники (латиницей)', fields.slug),
+      field('Логин или почта администратора клиники', fields.admin_email), field('Пароль администратора', fields.password),
+      field('Повторите пароль', fields.confirm),
+      h('p', { class: 'help' }, 'Не менее 10 символов, буквы и цифры. Без апострофа и обратного слеша. Сохраните пароль — после создания он не показывается.'),
+      h('details', null, h('summary', null, 'Подключение и публичный адрес'),
+        field('Порт на сервере (необязательно)', fields.port), field('Домен (необязательно)', fields.domain),
+        h('p', { class: 'help' }, 'Укажите домен без https://. Его DNS-запись A должна указывать на сервер AqylMed. Сертификат HTTPS будет выпущен автоматически. Без домена клиника запускается только локально.')),
+      h('p', { class: 'help' }, 'Строка подключения DATABASE_URL и пароль БД создаются автоматически. Oylan и другие модели отключены.'), submit);
+    await load();
+    if (!disposed && tab === 'clinics') clinicPoll = setInterval(() => { if (tab === 'clinics' && !list.querySelector('details[open]')) load().catch(ex => { notice.textContent = ex.message; }); }, 5000);
+    return h('div', { class: 'stack' }, notice, form,
+      h('h2', null, 'Клиники на сервере'), list);
+  }
 
   async function usageTab() {
     const month = h('input', { type: 'text', value: new Date().toISOString().slice(0, 7), pattern: '\\d{4}-\\d{2}', 'aria-label': 'Месяц ГГГГ-ММ' });
@@ -1172,6 +1323,7 @@ async function adminPage() {
       const s = await api('/admin/usage?month=' + encodeURIComponent(month.value));
       const max = Math.max(...s.by_day.map((d) => d.cost_usd), 0.000001);
       holder.replaceChildren(
+        h('p', { class: 'muted small' }, 'Стоимость — оценка по настроенным тарифам. Для Oylan без тарифа в USD учитываются только токены; нулевая сумма не означает бесплатное использование.'),
         h('div', { class: 'kpis' },
           h('div', { class: 'kpi' }, h('div', { class: 'muted small' }, 'Расходы за месяц'), h('div', { class: 'v' }, money(s.total_cost_usd)),
             s.budget_usd ? h('div', { class: 'bar' + (s.budget_used_percent >= 90 ? ' hot' : '') }, h('i', { 'data-w': Math.min(100, s.budget_used_percent) })) : null,
@@ -1193,36 +1345,121 @@ async function adminPage() {
   }
 
   async function usersTab() {
-    const [users, specialties] = await Promise.all([api('/admin/users'), api('/catalog/specialties')]);
+    const remoteList = capabilities.enabled && userClinic !== '__local__';
+    const prefix = remoteList ? `/admin/clinics/${encodeURIComponent(userClinic)}/users` : '/admin/users';
+    const [response, localSpecialties, system] = await Promise.all([api(prefix), api('/catalog/specialties'), api('/admin/system')]);
+    const users = remoteList ? response.users : response;
+    const specialties = remoteList ? response.specialties : localSpecialties;
+    const clinicOptions = capabilities.enabled ? (await api('/admin/clinics')).clinics : [];
+    const clinicSelect = h('select', { required: true, 'aria-label': 'Клиника пользователя' },
+      h('option', { value: '' }, 'Выберите клинику'), h('option', { value: '__local__' }, 'Текущая клиника (этот сайт)'),
+      ...clinicOptions.map(c => h('option', { value: c.slug }, rawText(c.name))));
     const err = h('div', { class: 'error-text', role: 'alert' });
-    const f = { email: h('input', { type: 'email', required: true }), name: h('input', { type: 'text', required: true }),
+    const f = { email: h('input', { type: 'text', required: true, autocomplete: 'username' }), name: h('input', { type: 'text', required: true }),
       pass: h('input', { type: 'password', required: true, autocomplete: 'new-password' }),
       role: h('select', null, h('option', { value: 'doctor' }, 'Врач'), h('option', { value: 'admin' }, 'Администратор')),
       specialty: h('select', null, h('option', { value: '' }, 'Не выбрана'),
-        ...specialties.map((s) => h('option', { value: String(s.id) }, rawText(s[`name_${state.locale}`] || s.name_ru)))) };
+        ...localSpecialties.map((s) => h('option', { value: String(s.id) }, rawText(s[`name_${state.locale}`] || s.name_ru)))) };
+    clinicSelect.onchange = () => { f.specialty.disabled = clinicSelect.value !== '__local__'; f.specialty.value = ''; };
+    if (capabilities.enabled) f.specialty.disabled = true;
+    const result = h('div', { role: 'status' });
+    const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Создать аккаунт');
+    const generate = h('button', { class: 'btn', type: 'button', onclick: () => {
+      const bytes = crypto.getRandomValues(new Uint8Array(18));
+      f.pass.value = 'Aa1!' + Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
+      f.pass.type = 'text';
+    } }, 'Сгенерировать пароль');
     const form = h('form', { class: 'card', onsubmit: async (e) => {
-      e.preventDefault(); err.textContent = '';
-      try { await api('/admin/users', { method: 'POST', body: { email: f.email.value, full_name: f.name.value, password: f.pass.value, role: f.role.value, specialty_id: f.specialty.value ? Number(f.specialty.value) : null } }); toast('Пользователь создан'); draw(); }
-      catch (ex) { err.textContent = tr(ex.message); } } },
-      h('h2', null, 'Новый пользователь'),
-      h('div', { class: 'inline-form' }, h('label', { class: 'field' }, h('span', null, 'Email'), f.email), h('label', { class: 'field' }, h('span', null, 'ФИО'), f.name),
-        h('label', { class: 'field' }, h('span', null, 'Пароль'), f.pass), h('label', { class: 'field' }, h('span', null, 'Роль'), f.role),
+      e.preventDefault(); if (submit.disabled) return;
+      err.textContent = ''; result.replaceChildren(); submit.disabled = true;
+      try {
+        const password = f.pass.value;
+        const remote = capabilities.enabled && clinicSelect.value !== '__local__';
+        if (capabilities.enabled && !clinicSelect.value) throw new Error('Выберите клинику пользователя');
+        const payload = { email: f.email.value.trim(), full_name: f.name.value.trim(), password, role: f.role.value };
+        if (!remote) payload.specialty_id = f.specialty.value ? Number(f.specialty.value) : null;
+        const response = await api(remote ? `/admin/clinics/${encodeURIComponent(clinicSelect.value)}/users` : '/admin/users', { method: 'POST', body: payload });
+        const user = remote ? response.user : response;
+        const loginUrl = remote ? response.login_url : `${location.origin}/#/login`;
+        const clinicName = remote ? response.clinic.name : 'Текущая клиника';
+        const credentials = h('textarea', { readonly: true, rows: '6', 'aria-label': 'Данные для входа' });
+        credentials.value = `AqylMed\nКлиника: ${clinicName}\nСайт: ${loginUrl || 'Публичный адрес клиники ещё не настроен'}\nЛогин или email: ${user.email}\nПароль: ${password}`;
+        result.replaceChildren(h('div', { class: 'card' }, h('h3', null, 'Аккаунт создан'),
+          h('p', null, 'Передайте данные врачу лично. После обновления страницы пароль здесь больше не отображается.'),
+          credentials, h('button', { class: 'btn', type: 'button', onclick: async () => {
+            try { await navigator.clipboard.writeText(credentials.value); toast('Скопировано'); }
+            catch (_) { credentials.focus(); credentials.select(); }
+          } }, 'Скопировать данные'), h('button', { class: 'btn', type: 'button', onclick: () => draw() }, 'Закрыть и обновить список')));
+        f.email.value = ''; f.name.value = ''; f.pass.value = ''; f.pass.type = 'password';
+        toast('Пользователь создан');
+      } catch (ex) { err.textContent = tr(ex.message); }
+      finally { submit.disabled = false; }
+    } },
+      h('h2', null, 'Создать аккаунт врача'),
+      ...(capabilities.enabled ? [h('label', { class: 'field' }, h('span', null, 'Клиника пользователя'), clinicSelect)] : []),
+      h('p', { class: 'help' }, 'Аккаунт создаётся только в базе выбранной клиники. Врач видит только свои приёмы и записи. Для входа используйте сайт этой клиники. Специальность в другой клинике назначается её администратором.'),
+      h('p', { class: 'muted' }, 'Укажите логин или почту врача. Логин: 3–64 латинских буквы, цифры, точки, дефисы или подчёркивания. Без почты пароль восстанавливает администратор. Выберите специальность и задайте пароль: минимум 10 символов, буквы и цифры.'),
+      h('p', { class: 'muted' }, system.email_verification_required
+        ? 'На почту придёт ссылка подтверждения. Пароль передайте врачу лично.'
+        : 'Письмо с доступом автоматически не отправляется. Передайте врачу ссылку, логин или email и пароль лично.'),
+      h('div', { class: 'inline-form' }, h('label', { class: 'field' }, h('span', null, 'Логин или email'), f.email), h('label', { class: 'field' }, h('span', null, 'ФИО'), f.name),
+        h('label', { class: 'field' }, h('span', null, 'Пароль'), f.pass), generate, h('label', { class: 'field' }, h('span', null, 'Роль'), f.role),
         h('label', { class: 'field' }, h('span', null, 'Специальность'), f.specialty),
-        h('button', { class: 'btn primary', type: 'submit' }, 'Создать')), err);
+        submit), err);
+    const editPanel = h('div');
+    const sourceSelect = h('select', { value: userClinic, 'aria-label': 'Пользователи клиники', onchange: e => { userClinic = e.target.value; draw(); } },
+      h('option', {value:'__local__'}, 'Текущая клиника'), ...clinicOptions.map(c => h('option',{value:c.slug},rawText(c.name))));
+    function editUser(u) {
+      const name = h('input',{value:u.full_name,required:true,minlength:2});
+      const login = h('input',{value:u.email,required:true});
+      const password = h('input',{type:'password',autocomplete:'new-password',minlength:10});
+      const role = h('select',{value:u.role},h('option',{value:'doctor'},'Врач'),h('option',{value:'admin'},'Администратор'));
+      const message = h('div',{role:'status'});
+      const field = (text,input) => h('label',{class:'field'},h('span',null,text),input);
+      const save = h('button',{class:'btn primary',type:'submit'},'Сохранить изменения');
+      const form = h('form',{class:'card stack',onsubmit:async e=>{
+        e.preventDefault(); save.disabled=true;
+        const changes={full_name:name.value.trim(),email:login.value.trim(),role:role.value};
+        if(password.value) changes.password=password.value;
+        try { await api(prefix+'/'+u.id,{method:'PATCH',body:changes}); password.value=''; toast('Сохранено'); draw(); }
+        catch(ex){message.textContent=ex.message;save.disabled=false;}
+      }},h('h3',null,'Изменить пользователя'),field('ФИО',name),field('Логин или email',login),field('Роль',role),
+        field('Новый пароль (оставьте пустым, чтобы сохранить текущий)',password),save,message);
+      if(capabilities.enabled && u.role==='doctor' && u.is_active){
+        const target=h('select',{required:true,'aria-label':'Перевести в клинику'},
+          h('option',{value:''},'Выберите другую клинику'),
+          ...(userClinic!=='__local__'?[h('option',{value:'__local__'},'Текущая клиника (основной сайт)')]:[]),
+          ...clinicOptions.filter(c=>c.slug!==userClinic).map(c=>h('option',{value:c.slug},rawText(c.name))));
+        const transfer=h('button',{class:'btn',type:'button',onclick:async()=>{
+          if(!target.value || !password.value){message.textContent='Выберите клинику и задайте новый пароль для врача';return;}
+          if(!confirm('Перевести врача? Старый аккаунт будет отключён. Приёмы останутся в исходной клинике.'))return;
+          transfer.disabled=true;save.disabled=true;
+          try{
+            const r=await api('/admin/clinics/transfer-doctor',{method:'POST',body:{source:userClinic,destination:target.value,user_id:u.id,password:password.value}});
+            const credentials=h('textarea',{readonly:true,rows:5,'aria-label':'Данные после перевода'});
+            credentials.value=`Логин: ${r.user.email}\nПароль: ${password.value}\nСайт: ${r.login_url || 'Домен клиники не настроен'}`;
+            password.value='';form.replaceChildren(h('h3',null,'Врач переведён'),h('p',null,'Приёмы остались в исходной клинике. Специальность назначьте в новой клинике.'),credentials,
+              h('button',{type:'button',class:'btn',onclick:()=>draw()},'Обновить список'));
+          }catch(ex){message.textContent=ex.message;transfer.disabled=false;save.disabled=false;}
+        }},'Перевести врача');
+        form.append(h('p',{class:'help'},'Перевод создаёт новый аккаунт с прежним логином и ФИО. Приёмы не переносятся. Изменения формы сначала сохраните.'),target,transfer);
+      }
+      editPanel.replaceChildren(form); editPanel.scrollIntoView?.({behavior:'smooth',block:'start'});
+    }
     const table = h('div', { class: 'scroll-x' }, h('table', { class: 'rows' },
-      h('thead', null, h('tr', null, ['Email', 'ФИО', 'Роль', 'Специальность', 'Email подтверждён', 'Последний вход', ''].map((t) => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Логин или email', 'ФИО', 'Роль', 'Специальность', 'Email подтверждён', 'Последний вход', ''].map((t) => h('th', null, t)))),
       h('tbody', null, users.map((u) => h('tr', null, h('td', null, u.email), h('td', null, u.full_name), h('td', null, u.role === 'admin' ? 'Администратор' : 'Врач'),
         h('td', null, h('select', { value: String(u.specialty_id || ''), 'aria-label': tr('Специальность'), onchange: async (event) => {
-          try { await api('/admin/users/' + u.id, { method: 'PATCH', body: { specialty_id: event.target.value ? Number(event.target.value) : null } }); toast('Сохранено'); }
+          try { await api(prefix + '/' + u.id, { method: 'PATCH', body: { specialty_id: event.target.value ? Number(event.target.value) : null } }); toast('Сохранено'); }
           catch (ex) { event.target.value = String(u.specialty_id || ''); toast(ex.message, true); }
         } }, h('option', { value: '' }, 'Не выбрана'), ...specialties.map((s) => h('option', { value: String(s.id) }, rawText(s[`name_${state.locale}`] || s.name_ru))))),
-        h('td', null, u.email_verified ? 'Да' : h('button', { class: 'btn', onclick: async () => {
+        h('td', null, u.email_verified ? 'Да' : remoteList ? 'Нет' : h('button', { class: 'btn', onclick: async () => {
           try { await api(`/admin/users/${u.id}/verification`, { method: 'POST' }); toast('Ссылка подтверждения отправлена'); }
           catch (ex) { toast(ex.message, true); } } }, 'Отправить ссылку')),
         h('td', null, fmtDate(u.last_login_at) || '—'),
-        h('td', null, h('button', { class: 'btn' + (u.is_active ? ' danger' : ''), onclick: async () => {
-          try { await api('/admin/users/' + u.id, { method: 'PATCH', body: { is_active: !u.is_active } }); draw(); } catch (ex) { toast(ex.message, true); } } }, u.is_active ? 'Отключить' : 'Включить')))))));
-    return h('div', { class: 'stack' }, form, table);
+        h('td', null, h('button', {class:'btn', onclick:()=>editUser(u)}, 'Изменить'), h('button', { class: 'btn' + (u.is_active ? ' danger' : ''), onclick: async () => {
+          try { await api(prefix + '/' + u.id, { method: 'PATCH', body: { is_active: !u.is_active } }); draw(); } catch (ex) { toast(ex.message, true); } } }, u.is_active ? 'Отключить' : 'Включить')))))));
+    return h('div', { class: 'stack' }, form, result, h('h2', null, 'Пользователи клиники'), capabilities.enabled ? sourceSelect : null, editPanel, table);
   }
 
   async function catalogTab() {
@@ -1327,7 +1564,7 @@ async function adminPage() {
         row('Двухфакторная аутентификация', s.two_factor_enabled),
         row('SMTP настроен', s.smtp_configured),
         row('Email-уведомления об изменении пароля', s.email_notifications_enabled),
-        row('Распознавание речи', s.stt_key_configured, `${s.stt_provider}: ${s.stt_model}`),
+        row('Распознавание речи', s.stt_configured ?? s.stt_key_configured, `${s.stt_provider}: ${s.stt_model}`),
         row('Языковая модель', s.llm_key_configured, s.llm_model),
         row('Диаризация (кто говорит)', s.diarization_enabled ? s.hf_token_configured : null, s.diarization_enabled ? '' : 'выключена, роли определяет языковая модель'),
         row('ffmpeg установлен', s.ffmpeg_available),

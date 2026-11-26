@@ -119,6 +119,20 @@ def benchmark_stt(
             console.print(Panel(r.text, title=r.spec), markup=False)
 
 
+@app.command("benchmark-pipeline")
+def benchmark_pipeline(
+    manifest: Path = typer.Option(..., "--manifest", help="JSON: cases, profiles, repeat"),
+    output: Path = typer.Option(..., "--output", help="Новая папка для метрик и черновиков"),
+):
+    """Реальное сравнение ASR + LLM + сохранения. Использует API и оплачиваемые токены."""
+    from app.services.pipeline_benchmark import run_comparison
+    results = run_comparison(manifest, output)
+    failed = any(r.get("error") or any(x.get("status") != "draft_created" for x in r.get("runs", [])) for r in results)
+    console.print(f"Отчёт: {output / 'comparison.json'}")
+    if failed:
+        raise typer.Exit(1)
+
+
 @app.command()
 def show(consultation_id: int):
     """Показать сохранённый приём."""
@@ -228,7 +242,16 @@ def check_config():
         line(not settings.is_production, "SECRET_KEY не задан" + (
             "" if not settings.is_production else " (в production обязателен)"))
 
-    if settings.gemini_api_key:
+    if settings.llm_provider == "disabled":
+        console.print("--  ИИ отключён администратором; внешние модели не вызываются")
+    elif settings.llm_provider == "oylan":
+        try:
+            from app.services.oylan_ai_service import OylanAIService
+            OylanAIService().check_connection()
+            line(True, f"модель Oylan доступна: {settings.oylan_model}")
+        except Exception as exc:
+            line(False, f"Oylan недоступен ({type(exc).__name__}); проверьте OYLAN_API_KEY")
+    elif settings.gemini_api_key:
         try:
             from google import genai
 
@@ -241,8 +264,14 @@ def check_config():
     else:
         line(False, "GEMINI_API_KEY НЕ задан")
 
-    key = settings.groq_api_key if settings.stt_provider == "groq" else settings.openai_api_key
-    line(bool(key), f"ключ распознавания речи ({settings.stt_provider}) " + ("задан" if key else "НЕ задан"))
+    if settings.stt_provider == "faster-whisper":
+        from importlib.util import find_spec
+        line(find_spec("faster_whisper") is not None, "локальный faster-whisper установлен")
+        console.print(f"--  {settings.faster_whisper_model}: {settings.faster_whisper_device}, "
+                      f"{settings.faster_whisper_compute_type}, batch={settings.faster_whisper_batch_size}")
+    else:
+        key = settings.groq_api_key if settings.stt_provider == "groq" else settings.openai_api_key
+        line(bool(key), f"ключ распознавания речи ({settings.stt_provider}) " + ("задан" if key else "НЕ задан"))
     if settings.diarization_enabled:
         line(bool(settings.hf_token), "HF_TOKEN для pyannote " + ("задан" if settings.hf_token else "НЕ задан"))
         try:

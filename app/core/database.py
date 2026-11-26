@@ -15,6 +15,7 @@ if _is_sqlite:
     # SQLite используется только в тестах; включаем внешние ключи, чтобы поведение совпадало с PostgreSQL.
     @event.listens_for(engine, "connect")
     def _enable_sqlite_fk(dbapi_connection, _record):  # pragma: no cover - тривиально
+        dbapi_connection.create_function("unicode_lower", 1, lambda value: (value or "").casefold(), deterministic=True)
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()

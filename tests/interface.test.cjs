@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync('app/static/app.js', 'utf8');
 const detailCode = source.slice(source.indexOf('function renderDetail('), source.indexOf('/* ============ администрирование'));
-function setup(api) {
+function setup(api, sections = [['complaints', 'Жалобы']]) {
   const nodes = [], events = [], downloads = [], prompts = [];
   class Node {
     constructor(tag, props, children) {
@@ -18,7 +18,7 @@ function setup(api) {
   }
   const context = vm.createContext({
     h: (tag, props, ...children) => new Node(tag, props, children),
-    SECTIONS: [['complaints', 'Жалобы']], TRANSLATIONS: {}, state: {locale:'ru'},
+    SECTIONS: sections, setTimeout, clearTimeout, TRANSLATIONS: {}, state: {locale:'ru'},
     api, rawText: x => String(x ?? ''), tr: x => x, toast: x => events.push(x),
     badge: x => x, parseTurns: () => [], fmtDate: x => x, autosize() {}, requestAnimationFrame() {},
     mount() {}, shell() {}, cleanup: null, hasUnsavedChanges: null,
@@ -123,4 +123,38 @@ test('cancelled navigation keeps the document and its cleanup handlers intact', 
   const code=source.slice(source.indexOf('function route() {'),source.indexOf("window.addEventListener('hashchange'"));
   vm.runInContext(code,context);context.route();
   assert.equal(target,'#/c/3');assert.equal(cleanupCount,0);assert.equal(context.hasUnsavedChanges(),true);
+});
+
+
+test('ICD disease-name search displays codes and selection saves only the code', async () => {
+  const requests = [];
+  const ui = setup(async (url, options) => {
+    requests.push({url, options});
+    if (url.startsWith('/catalog/icd10')) return [{code:'J06.9',name:'Острая инфекция'}];
+    return {...ui.c, document:{...ui.c.document, diagnosis_code:'J06.9'}};
+  }, [['diagnosis','Диагноз']]);
+  const search = ui.nodes.find(n => n.type === 'search');
+  const code = ui.nodes.find(n => n.readonly);
+  search.value = 'инфекция'; search.oninput();
+  await new Promise(r => setTimeout(r, 300));
+  assert.match(requests[0].url, /catalog\/icd10/);
+  const choice = ui.nodes.find(n => n.class === 'icd-result');
+  assert.ok(choice);
+  choice.onclick();
+  assert.equal(code.value, 'J06.9');
+  assert.equal(search.value, 'Острая инфекция');
+  await ui.button('Сохранить правки').onclick();
+  assert.equal(requests[1].options.body.diagnosis_code, 'J06.9');
+});
+
+test('ICD search ignores responses for stale queries', async () => {
+  let resolve;
+  const ui = setup(() => new Promise(r => {resolve = r;}), [['diagnosis','Диагноз']]);
+  const search = ui.nodes.find(n => n.type === 'search');
+  search.value = 'инфекция'; search.oninput();
+  await new Promise(r => setTimeout(r, 300));
+  search.value = ''; search.oninput();
+  resolve([{code:'J06.9', name:'Old result'}]);
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(ui.nodes.find(n => n.class === 'icd-results').children.length, 0);
 });

@@ -148,9 +148,9 @@ def test_audio_flow_end_to_end(client, doctor, fakes, wav_bytes):
     detail = client.get(f"/api/consultations/{cid}", headers=doctor).json()
     assert detail["status"] == "draft_created" and detail["source"] == "audio"
     assert detail["dialogue_text"].startswith("Врач:")
-    assert "лод -> температура" in detail["transcript_notes"]
+    assert not detail["transcript_notes"]
     assert detail["audio"]["available"] and detail["audio"]["duration_seconds"] in (1, 2)
-    assert fakes.stt.calls == 1 and fakes.ai.dialogue_calls == 1 and fakes.ai.output_calls == 1
+    assert fakes.stt.calls == 1 and fakes.ai.dialogue_calls == 0 and fakes.ai.output_calls == 1
     with SessionLocal() as db:
         kinds = {u.kind: u for u in db.query(UsageRecord).filter_by(consultation_id=cid)}
         # 120 c * 0.00185 $/мин = 0.0037

@@ -378,3 +378,51 @@ def delete_consultation(
     ConsultationRepository(db).delete(c)
     AuditService(db).log("consultation.delete", user=user, entity_type="consultation",
                          entity_id=consultation_id, request=request)
+
+
+# ---------- пользовательский Word-шаблон ----------
+@router.get("/{consultation_id}/template-example")
+def download_template_example(consultation_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    get_consultation_or_404(db, consultation_id, user)
+    from app.services.uploaded_template_service import example_template
+    return Response(example_template(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": 'attachment; filename="template_example.docx"'})
+
+
+@router.post("/{consultation_id}/fill-template")
+def fill_uploaded_template(
+    consultation_id: int, request: Request, file: UploadFile = File(...),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    from app.services.uploaded_template_service import MAX_BYTES, TemplateError, fill_slots, fill_template
+    from app.services.factory import get_ai_service
+    from app.core.errors import AIResponseError, ConfigurationError
+    c = get_consultation_or_404(db, consultation_id, user)
+    if c.status == ConsultationStatus.PROCESSING or not (c.dialogue_text or '').strip():
+        raise _conflict("Дождитесь готового диалога приёма перед заполнением шаблона")
+    if Path(file.filename or '').suffix.lower() != '.docx':
+        raise HTTPException(415, "Загрузите шаблон Word в формате .docx")
+    data = file.file.read(MAX_BYTES + 1)
+    _check_budget(db)
+    if not fill_slots.acquire(blocking=False):
+        raise HTTPException(429, "Сейчас заполняются другие шаблоны. Повторите позже")
+    try:
+        ai = get_ai_service()
+        body, usage = fill_template(
+            data, c, ai,
+            on_usage=lambda item: UsageService(db).record_llm(c.id, ai.provider_name, item),
+            before_call=lambda: _check_budget(db),
+            cache_namespace=f"{user.id}:{c.id}",
+        )
+        AuditService(db).log("template.fill", user=user, entity_type="consultation", entity_id=c.id, request=request)
+        return Response(body, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": f'attachment; filename="filled_template_{c.id}.docx"'})
+    except TemplateError as exc:
+        raise HTTPException(422, str(exc))
+    except (AIResponseError, ConfigurationError) as exc:
+        raise HTTPException(502, str(exc))
+    except Exception:
+        logger.warning("Uploaded template generation failed", exc_info=False)
+        raise HTTPException(502, "Не удалось заполнить шаблон. Попробуйте позже") from None
+    finally:
+        fill_slots.release()

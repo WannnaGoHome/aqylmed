@@ -10,7 +10,7 @@ from app.services.usage_service import stt_cost
 def normalize_text(text: str) -> list[str]:
     text = text.lower().replace("ё", "е")
     text = re.sub(r"(\d)[,.](\d)", r"\1.\2", text)
-    return re.findall(r"[\w.]+", re.sub(r"[^\w\s.]", " ", text))
+    return re.findall(r"\d+(?:\.\d+)?|[^\W\d_]+", text)
 
 
 def wer(reference: str, hypothesis: str) -> float:
@@ -27,8 +27,11 @@ def wer(reference: str, hypothesis: str) -> float:
 
 
 def terms_recall(terms: list[str], hypothesis: str) -> tuple[int, int]:
-    hyp = " ".join(normalize_text(hypothesis))
-    found = sum(1 for t in terms if " ".join(normalize_text(t)) in hyp)
+    hyp = normalize_text(hypothesis)
+    def contains(term):
+        tokens = normalize_text(term)
+        return bool(tokens) and any(hyp[i:i + len(tokens)] == tokens for i in range(len(hyp) - len(tokens) + 1))
+    found = sum(1 for term in terms if contains(term))
     return found, len(terms)
 
 
@@ -59,7 +62,7 @@ def run_benchmark(audio_path: str, specs: list[str], reference: str | None = Non
             rows.append(BenchmarkRow(spec, 0, 0, 0, "", error=f"{type(exc).__name__}: {exc}"))
             continue
         row = BenchmarkRow(spec, elapsed, result.duration_seconds,
-                           stt_cost(result.model, result.duration_seconds), result.text)
+                           0.0 if result.provider == "faster-whisper" else stt_cost(result.model, result.duration_seconds), result.text)
         if reference:
             row.wer = wer(reference, result.text)
         if terms:

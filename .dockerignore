@@ -8,3 +8,7 @@ storage
 examples_audio
 tests
 .pytest_cache
+
+# Изолированные клиники: конфигурация с паролями
+clinics/
+**/.env

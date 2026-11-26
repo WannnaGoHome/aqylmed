@@ -1,3 +1,4 @@
+from app.core.login_identifier import valid_identifier
 import hashlib
 import hmac
 import secrets
@@ -62,13 +63,15 @@ def create_user(
     repo = UserRepository(db)
     if payload.role not in UserRole.ALL:
         raise HTTPException(422, "Недопустимая роль")
-    if "@" not in payload.email:
-        raise HTTPException(422, "Укажите корректный email")
+    if not valid_identifier(payload.email):
+        raise HTTPException(422, "Укажите email или логин: 3–64 латинских буквы, цифры, точки, дефисы или подчёркивания")
+    if "@" not in payload.email and (settings.email_verification_required or settings.two_factor_enabled):
+        raise HTTPException(422, "При обязательном подтверждении почты или 2FA требуется email")
     problem = validate_password_strength(payload.password)
     if problem:
         raise HTTPException(422, problem)
     if repo.get_by_email(payload.email):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Пользователь с таким email уже есть")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Пользователь с таким логином или email уже есть")
     if payload.specialty_id is not None:
         if db.get(MedicalSpecialty, payload.specialty_id) is None:
             raise HTTPException(422, "Специальность не найдена")
@@ -106,8 +109,30 @@ def update_user(
     user = repo.get_by_id(user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Пользователь не найден")
+    if user.id in settings.clinic_owner_ids and (admin is None or admin.id != user.id):
+        raise HTTPException(403, "Учётную запись владельца может изменять только сам владелец")
     changes = payload.model_dump(exclude_unset=True)
 
+    if any(changes.get(k) is None for k in ('email', 'full_name', 'role', 'is_active') if k in changes):
+        raise HTTPException(422, "Обязательные поля не могут быть пустыми")
+    if 'email' in changes:
+        identifier = repo.normalize_email(changes['email'])
+        if not valid_identifier(identifier):
+            raise HTTPException(422, "Укажите корректный логин или email")
+        existing = repo.get_by_email(identifier)
+        if existing is not None and existing.id != user.id:
+            raise HTTPException(409, "Этот логин или email уже занят")
+        if identifier != user.email and (settings.email_verification_required or settings.two_factor_enabled):
+            raise HTTPException(422, "Смена логина при обязательной проверке email или 2FA требует подтверждения новой почты")
+        changes['email'] = identifier
+        if identifier != user.email:
+            user.password_reset_hash = None
+            user.password_reset_expires_at = None
+            user.email_verification_hash = None
+            user.email_verification_expires_at = None
+            user.two_factor_challenge_hash = None
+            user.two_factor_code_hash = None
+            user.two_factor_expires_at = None
     if "role" in changes and changes["role"] not in UserRole.ALL:
         raise HTTPException(422, "Недопустимая роль")
     if changes.get("specialty_id") is not None and db.get(MedicalSpecialty, changes["specialty_id"]) is None:
@@ -128,13 +153,13 @@ def update_user(
         user.two_factor_challenge_hash = None
         user.two_factor_code_hash = None
         user.two_factor_expires_at = None
-    for field in ("full_name", "role", "is_active", "specialty_id"):
+    for field in ("email", "full_name", "role", "is_active", "specialty_id"):
         if field in changes and changes[field] is not None:
             setattr(user, field, changes[field])
     if "specialty_id" in changes:
         user.specialty_id = changes["specialty_id"]
     repo.save(user)
-    if changes.get("password") and settings.email_notifications_enabled:
+    if changes.get("password") and settings.email_notifications_enabled and "@" in user.email:
         try:
             send_email(recipient=user.email, subject="Пароль AqylMed изменён",
                        body="Администратор изменил пароль вашей учётной записи.")
@@ -176,6 +201,16 @@ def purge_audio(request: Request, admin: User = Depends(require_admin), db: Sess
 @router.get("/system")
 def system_info():
     """Состояние конфигурации без секретов — чтобы администратор видел, что подключено."""
+    from importlib.util import find_spec
+    from pathlib import Path
+
+    local_stt = settings.stt_provider == "faster-whisper"
+    stt_key = bool(settings.groq_api_key if settings.stt_provider == "groq" else settings.openai_api_key)
+    stt_model = (settings.faster_whisper_model if local_stt else
+                 settings.groq_stt_model if settings.stt_provider == "groq" else settings.openai_stt_model)
+    local_ready = bool(find_spec("faster_whisper")) and (
+        not Path(stt_model).is_absolute() or (Path(stt_model) / "model.bin").is_file()
+    ) if local_stt else False
     return {
         "environment": settings.environment,
         "two_factor_enabled": settings.two_factor_enabled,
@@ -183,10 +218,12 @@ def system_info():
         "email_notifications_enabled": settings.email_notifications_enabled,
         "smtp_configured": bool(settings.smtp_host and settings.smtp_from_email),
         "stt_provider": settings.stt_provider,
-        "stt_model": settings.groq_stt_model if settings.stt_provider == "groq" else settings.openai_stt_model,
-        "stt_key_configured": bool(settings.groq_api_key if settings.stt_provider == "groq" else settings.openai_api_key),
-        "llm_model": settings.gemini_model,
-        "llm_key_configured": bool(settings.gemini_api_key),
+        "stt_model": stt_model,
+        "stt_key_configured": False if local_stt else stt_key,
+        "stt_configured": local_ready if local_stt else stt_key,
+        "llm_provider": settings.llm_provider,
+        "llm_model": settings.llm_model,
+        "llm_key_configured": settings.llm_key_configured,
         "diarization_enabled": settings.diarization_enabled,
         "hf_token_configured": bool(settings.hf_token),
         "ffmpeg_available": ffmpeg_available(),

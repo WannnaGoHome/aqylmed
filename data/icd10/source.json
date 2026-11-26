@@ -1,0 +1,15 @@
+{
+  "source_url": "https://github.com/ak4nv/mkb10",
+  "revision": "1003c823e72be8596a73e2fbfa34a9f6bee8ea18",
+  "source_file": "resources/1.2.643.5.1.13.13.11.1005_2.27.csv",
+  "version": "2.27",
+  "oid": "1.2.643.5.1.13.13.11.1005",
+  "downloaded": "2026-11-21",
+  "sha256": "3b0a2ff314b3a1e1489338ae9e83c15fbdf4f98250f7b886c27edb60ef507509",
+  "source_rows": 15038,
+  "codes": 14742,
+  "active": 14641,
+  "excluded_hierarchy_rows": 296,
+  "note": "Russian-language mirror, not independently certified as current Kazakhstan edition. ACTUAL flag preserved. Hierarchy headings and ranges excluded from diagnosis selection. Russian titles only; no machine translations.",
+  "license": "MIT; see LICENSE"
+}

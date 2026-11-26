@@ -1,0 +1,22 @@
+[Unit]
+Description=AqylMed restricted clinic provisioning manager
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/aqylmed
+Environment=CLINIC_PUBLIC_IP=185.174.255.58
+ExecStart=/usr/bin/python3 /opt/aqylmed/scripts/clinic_manager.py
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=aqylmed-clinic-manager
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

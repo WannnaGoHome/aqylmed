@@ -1,4 +1,6 @@
 import logging
+import time
+from contextlib import contextmanager
 import re
 from pathlib import Path
 
@@ -16,7 +18,7 @@ from app.repositories.medical_document_repository import MedicalDocumentReposito
 from app.repositories.patient_memo_repository import PatientMemoRepository
 from app.repositories.transcript_repository import TranscriptRepository
 from app.schemas.transcript_segment import SpeakerTranscriptSegment
-from app.services.audio_utils import AudioError
+from app.services.audio_utils import AudioError, probe_duration
 from app.services.retention_service import AudioRetentionService
 from app.services.transcript_alignment_service import (
     UNKNOWN_SPEAKER, TranscriptAlignmentService, build_speaker_transcript,
@@ -53,7 +55,9 @@ class ConsultationService:
     """
 
     def __init__(self, db: Session, *, ai_service=None, stt_service=None, diarization_service=None,
-                 diarization_resolved: bool = False):
+                 diarization_resolved: bool = False, benchmark_legacy: bool = False):
+        self.benchmark_legacy = benchmark_legacy
+        self.last_metrics = {}
         self.db = db
         self.consultation_repository = ConsultationRepository(db)
         self.document_repository = MedicalDocumentRepository(db)
@@ -66,6 +70,18 @@ class ConsultationService:
         self._stt = stt_service
         self._diar = diarization_service
         self._diar_resolved = diarization_resolved or diarization_service is not None
+
+    @contextmanager
+    def _timed(self, stage):
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.last_metrics[stage] = self.last_metrics.get(stage, 0.0) + time.perf_counter() - start
+
+    def _reset_metrics(self):
+        self.last_metrics = {"asr_seconds": 0.0, "llm_seconds": 0.0,
+                             "save_seconds": 0.0, "diarization_seconds": 0.0}
 
     # ---------- ленивые зависимости ----------
     @property
@@ -143,26 +159,35 @@ class ConsultationService:
         consultation = self.consultation_repository.get_by_id(consultation_id)
         if consultation is None:
             return
+        self._reset_metrics()
         try:
-            self._generate_document(consultation)
-            self._finish(consultation)
+            with self._timed("total_seconds"):
+                self._generate_document(consultation)
+                self._finish(consultation)
         except Exception as exc:
             self._fail(consultation_id, exc)
             if raise_errors:
                 raise
+        finally:
+            logger.info("processing_metrics consultation_id=%s metrics=%s", consultation_id, self.last_metrics)
 
     def run_audio_processing(self, consultation_id: int, raise_errors: bool = False) -> None:
         consultation = self.consultation_repository.get_by_id(consultation_id)
         if consultation is None:
             return
+        self._reset_metrics()
         try:
-            self._process_audio(consultation)
-            self._generate_document(consultation)
-            self._finish(consultation)
+            with self._timed("total_seconds"):
+                self._process_audio(consultation)
+                if self.benchmark_legacy:
+                    self._generate_document(consultation)
+                self._finish(consultation)
         except Exception as exc:
             self._fail(consultation_id, exc)
             if raise_errors:
                 raise
+        finally:
+            logger.info("processing_metrics consultation_id=%s metrics=%s", consultation_id, self.last_metrics)
 
     def regenerate(self, consultation_id: int) -> None:
         """Повторная генерация: из текущего текста диалога; для аудио без расшифровки — весь конвейер."""
@@ -194,14 +219,16 @@ class ConsultationService:
         diarizer = self.audio_diarization_service
         if diarizer is not None:
             self._stage(consultation, "diarizing")
-            turns = diarizer.diarize(path)
+            with self._timed("diarization_seconds"):
+                turns = diarizer.diarize(path)
 
         self._stage(consultation, "transcribing")
         stt = self.audio_transcription_service
 
         if stt.supports_segments:
-            result = stt.transcribe_audio(path)
-            self.usage.record_stt(consultation.id, result.provider, result.model, result.duration_seconds)
+            with self._timed("asr_seconds"):
+                result = stt.transcribe_audio(path)
+            self._record_stt(consultation.id, result.provider, result.model, result.duration_seconds)
             if turns:
                 speaker_segments = self.transcript_alignment_service.align(result.segments, turns)
             else:
@@ -211,13 +238,15 @@ class ConsultationService:
                 ]
             full_text, raw_json, seconds = result.text, result.raw_json, result.duration_seconds
         elif turns:
-            per_turn = stt.transcribe_turns(path, turns)
-            self.usage.record_stt(consultation.id, per_turn.provider, per_turn.model, per_turn.billed_seconds)
+            with self._timed("asr_seconds"):
+                per_turn = stt.transcribe_turns(path, turns)
+            self._record_stt(consultation.id, per_turn.provider, per_turn.model, per_turn.billed_seconds)
             speaker_segments, full_text, raw_json = per_turn.segments, per_turn.text, per_turn.raw_json
-            seconds = per_turn.billed_seconds
+            seconds = probe_duration(path) or max(turn.end for turn in turns)
         else:
-            result = stt.transcribe_audio(path)
-            self.usage.record_stt(consultation.id, result.provider, result.model, result.duration_seconds)
+            with self._timed("asr_seconds"):
+                result = stt.transcribe_audio(path)
+            self._record_stt(consultation.id, result.provider, result.model, result.duration_seconds)
             speaker_segments = (
                 [SpeakerTranscriptSegment(start=0.0, end=result.duration_seconds, speaker=UNKNOWN_SPEAKER,
                                           text=result.text.strip())]
@@ -231,31 +260,56 @@ class ConsultationService:
         if seconds and not audio.duration_seconds:
             self.audio_file_repository.set_duration(audio, int(seconds))
 
+        if not self.benchmark_legacy:
+            self._stage(consultation, "generating")
+            with self._timed("llm_seconds"):
+                output, usage = self.ai_service.generate_audio_output(
+                    speaker_segments, document_type=consultation.document_type)
+            if len(output.roles) != len(speaker_segments):
+                raise AIResponseError("Число ролей не соответствует числу исходных сегментов.")
+            labels = {"doctor": "Врач", "patient": "Пациент", "unknown": "Не определено"}
+            dialogue = "\n".join(f"{labels[role]}: {segment.text}" for role, segment in zip(output.roles, speaker_segments))
+            unknown = [str(i + 1) for i, role in enumerate(output.roles) if role == "unknown"]
+            notes = "Проверьте роли в сегментах: " + ", ".join(unknown) if unknown else ""
+            with self._timed("save_seconds"):
+                self.usage.record_llm(consultation.id, self.ai_service.provider_name, usage)
+                self.transcript_repository.create(
+                    consultation_id=consultation.id, full_text=full_text, raw_response_json=raw_json,
+                    cleaned_text=None, role_separated_text=dialogue, cleanup_notes=notes)
+                consultation.raw_dialogue_text = full_text
+                consultation.dialogue_text = dialogue
+                self.db.commit()
+                self._save_output(consultation, output, full_text)
+            return
+
+        # Comparison-only legacy path. Never called by the normal API/CLI pipeline.
         speaker_transcript = build_speaker_transcript(speaker_segments)
 
         self._stage(consultation, "structuring")
-        dialogue_result, usage = self.ai_service.process_dialogue(speaker_transcript)
-        self.usage.record_llm(consultation.id, self.ai_service.provider_name, usage)
+        with self._timed("llm_seconds"):
+            dialogue_result, usage = self.ai_service.process_dialogue(speaker_transcript)
+        with self._timed("save_seconds"):
+            self.usage.record_llm(consultation.id, self.ai_service.provider_name, usage)
 
-        notes: list[str] = []
-        if dialogue_result.processing_notes:
-            notes.append("Заметки обработки:")
-            notes.extend(dialogue_result.processing_notes)
-        if dialogue_result.uncertain_segments:
-            notes.append("Неуверенные фрагменты:")
-            notes.extend(dialogue_result.uncertain_segments)
+            notes: list[str] = []
+            if dialogue_result.processing_notes:
+                notes.append("Заметки обработки:")
+                notes.extend(dialogue_result.processing_notes)
+            if dialogue_result.uncertain_segments:
+                notes.append("Неуверенные фрагменты:")
+                notes.extend(dialogue_result.uncertain_segments)
 
-        self.transcript_repository.create(
-            consultation_id=consultation.id,
-            full_text=full_text,
-            raw_response_json=raw_json,
-            cleaned_text=dialogue_result.cleaned_text,
-            role_separated_text=dialogue_result.role_separated_text,
-            cleanup_notes="\n".join(notes),
-        )
-        consultation.raw_dialogue_text = dialogue_result.role_separated_text
-        consultation.dialogue_text = dialogue_result.role_separated_text
-        self.db.commit()
+            self.transcript_repository.create(
+                consultation_id=consultation.id,
+                full_text=full_text,
+                raw_response_json=raw_json,
+                cleaned_text=dialogue_result.cleaned_text,
+                role_separated_text=dialogue_result.role_separated_text,
+                cleanup_notes="\n".join(notes),
+            )
+            consultation.raw_dialogue_text = dialogue_result.role_separated_text
+            consultation.dialogue_text = dialogue_result.role_separated_text
+            self.db.commit()
 
     def _generate_document(self, consultation: Consultation) -> None:
         dialogue = (consultation.dialogue_text or consultation.raw_dialogue_text or "").strip()
@@ -263,9 +317,17 @@ class ConsultationService:
             raise ProcessingError("Текст диалога пуст.")
 
         self._stage(consultation, "generating")
-        output, usage = self.ai_service.generate_consultation_output(dialogue, document_type=consultation.document_type)
-        self.usage.record_llm(consultation.id, self.ai_service.provider_name, usage)
+        with self._timed("llm_seconds"):
+            output, usage = self.ai_service.generate_consultation_output(dialogue, document_type=consultation.document_type)
+        with self._timed("save_seconds"):
+            self.usage.record_llm(consultation.id, self.ai_service.provider_name, usage)
+            self._save_output(consultation, output, dialogue)
 
+    def _record_stt(self, *args):
+        with self._timed("save_seconds"):
+            return self.usage.record_stt(*args)
+
+    def _save_output(self, consultation, output, dialogue):
         from app.models.medical_catalog import MedicalDocumentTemplate
         import json
         locale = output.output_locale or (consultation.doctor.locale if consultation.doctor else "ru")
@@ -278,6 +340,8 @@ class ConsultationService:
         )
         consultation.output_locale = locale
         warnings = validate_generated_output(dialogue, output)
+        if "unknown" in getattr(output, "roles", []):
+            warnings.append("Есть реплики с неопределённой ролью — проверьте принадлежность сведений по записи.")
         self.document_repository.create(consultation.id, output.medical_document, warnings)
         self.memo_repository.create(consultation.id, output.patient_memo)
         if output.output_locale in {"ru", "kk", "en"}:
@@ -285,11 +349,12 @@ class ConsultationService:
             self.db.commit()
 
     def _finish(self, consultation: Consultation) -> None:
-        consultation.confirmed_at = None
-        consultation.confirmed_by_id = None
-        self.consultation_repository.set_progress(
-            consultation, status=ConsultationStatus.DRAFT_CREATED, stage=None, error=None
-        )
+        with self._timed("save_seconds"):
+            consultation.confirmed_at = None
+            consultation.confirmed_by_id = None
+            self.consultation_repository.set_progress(
+                consultation, status=ConsultationStatus.DRAFT_CREATED, stage=None, error=None
+            )
         if settings.delete_audio_after_processing and consultation.audio_file \
                 and not consultation.audio_file.is_deleted:
             AudioRetentionService(self.db).delete_audio(consultation.audio_file)
